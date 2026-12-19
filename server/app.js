@@ -1,4 +1,5 @@
 const path=require('node:path');
+const crypto=require('node:crypto');
 const express=require('express');
 const helmet=require('helmet');
 const cors=require('cors');
@@ -18,6 +19,12 @@ function createApp(){
  const production=process.env.NODE_ENV==='production';
  if(production && process.env.TRUST_PROXY)app.set('trust proxy',Number(process.env.TRUST_PROXY)||1);
  app.disable('x-powered-by');
+ app.use((req,res,next)=>{
+  const incoming=req.get('X-Request-Id');
+  req.requestId=/^[A-Za-z0-9._-]{8,128}$/.test(incoming||'')?incoming:crypto.randomUUID();
+  res.set('X-Request-Id',req.requestId);
+  next();
+ });
  app.use(helmet({contentSecurityPolicy:production?undefined:false,crossOriginEmbedderPolicy:false}));
  const origins=(process.env.ALLOWED_ORIGINS||'http://localhost:5173').split(',').map(x=>x.trim()).filter(Boolean);
  app.use(cors({origin:(origin,callback)=>{if(!origin||origins.includes(origin))return callback(null,true);callback(new Error('Origin is not allowed by CORS.'));},credentials:true,methods:['GET','POST','PATCH','PUT','DELETE','OPTIONS'],allowedHeaders:['Content-Type','X-CSRF-Token']}));
@@ -30,6 +37,7 @@ function createApp(){
   cookie:{httpOnly:true,sameSite:'lax',secure:production,maxAge:8*60*60*1000,path:'/'},
   proxy:production&&Boolean(process.env.TRUST_PROXY)
  }));
+ app.get('/healthz/live',(req,res)=>res.json({ok:true,service:'edutech',status:'live'}));
  app.get('/healthz',async(req,res)=>{try{await pool.query('SELECT 1');res.json({ok:true,service:'edutech',database:'available'});}catch(error){res.status(503).json({ok:false,service:'edutech',database:'unavailable'});}});
  app.use('/api/whatsapp',rateLimit({windowMs:60_000,limit:180,standardHeaders:'draft-7',legacyHeaders:false}),webhookRouter);
  app.use('/api/auth',ensureCsrf,authRouter);
@@ -38,13 +46,13 @@ function createApp(){
  app.use('/api/catalog',catalogRouter);
  app.use('/api/admin',adminRouter);
  app.use('/api/administrators',administratorsRouter);
- app.use('/api', (req,res)=>res.status(404).json({error:'API route not found.'}));
+ app.use('/api', (req,res)=>res.status(404).json({error:'API route not found.',requestId:req.requestId}));
  app.use((error,req,res,next)=>{
   const status=error.status||error.statusCode||500;
-  console.error(JSON.stringify({level:'error',event:'http_request_failed',path:req.path,status,message:error.message}));
+  console.error(JSON.stringify({level:'error',event:'http_request_failed',requestId:req.requestId,path:req.path,status,message:error.message}));
   if(res.headersSent)return next(error);
   const publicMessage=status<500?error.message:'An unexpected server error occurred.';
-  res.status(status).json({error:publicMessage});
+  res.status(status).json({error:publicMessage,requestId:req.requestId});
  });
  const dist=path.join(__dirname,'../client/dist');
  app.use(express.static(dist,{index:false,maxAge:production?'1h':0}));

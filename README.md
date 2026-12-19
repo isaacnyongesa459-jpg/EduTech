@@ -45,3 +45,12 @@ Resources are served from the administrator-curated catalog; matching is exact t
 - The first administrator is bootstrapped by `npm run db:seed` using environment variables; change its password through environment/configuration procedures before public deployment.
 
 See `.env.example` for configuration names. No production credentials are included in the repository.
+
+## Advanced upgrade (2026)
+
+- **Admin dashboard redesign:** a complete design system in `client/src/styles.css` (deep teal/emerald + amber on warm off-white, Manrope typography) now styles every workspace surface — sidebar navigation, stat cards, tables, status badges, catalog tabs, forms, modals, chat history, toasts, skeleton loading and empty states — with responsive mobile navigation, visible focus states and `prefers-reduced-motion` support. API calls, authentication and data logic are unchanged; no new dependencies.
+- **WhatsApp conversation polish:** warmer welcome and menu wording, context-aware prompts (the chosen grade/subject/unit/course is echoed back), friendly "didn't catch that" retries that repeat the menu, and consistent *back* / *menu* / *restart* / *cancel* hints. A bug where the Primary/Junior section and CBC/KCSE pathway menus rendered `1. undefined` was fixed. Matching logic, pathways and exact-match rules are unchanged; unavailable resources still create a review request instead of substituting a different item.
+- **Backend hardening:** every response carries an `X-Request-Id` (honoured from the client when well-formed), error JSON includes that `requestId`, `x-powered-by` stays disabled, and `GET /healthz/live` provides a database-independent liveness probe alongside the database-aware `GET /healthz`. Webhook HMAC verification, authentication, rate limiting and pending-until-approved PDF review are unchanged.
+- **Tests:** the Node test suite grew from 6 to 11 tests, covering welcome/control wording, numbered-menu rendering, navigation aliases, context-aware resource-type menus and invalid-choice retries. The Vite production build is verified; database-backed flows still require a real PostgreSQL instance to exercise end to end.
+
+Production reminders are unchanged: add malware scanning/quarantine and private durable object storage for uploads, complete the WhatsApp Business/Cloud API setup, and serve over HTTPS with strong secrets before public use.

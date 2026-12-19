@@ -33,12 +33,14 @@ const SCHOOL_TYPES = {
   ]
 };
 
-const LEVEL_WELCOME = `Welcome to EduTech! Your learning companion.\n\nWhich educational level would you like to access?\n\n1. Primary School\n2. High School\n3. University\n4. Online Courses and Professional Skills\n\nPlease select an option.`;
+const LEVEL_WELCOME = `📚 *Welcome to EduTech!* Your learning companion.\n\nWhich educational level would you like to access?\n\n1. Primary School\n2. High School\n3. University\n4. Online Courses and Professional Skills\n\nReply with a number (for example *2*), or type the level name.`;
 
-const CONTROL_HELP = '\n\nReply *back* to go back, *menu* for the main menu, or *cancel* to end this session.';
+const CONTROL_HELP = '\n\n↩️ Reply *back* to go back, *menu* for the main menu, *restart* to start again, or *cancel* to end this session.';
+
+const INVALID_CHOICE = 'Sorry, I didn\'t catch that. Please reply with one of the numbers below, or type the option name exactly.\n\n';
 
 function numbered(items) {
-  return items.map((item, index) => `${index + 1}. ${Array.isArray(item) ? item[1] : item.label}`).join('\n');
+  return items.map((item, index) => `${index + 1}. ${typeof item === 'string' ? item : Array.isArray(item) ? item[1] : item.label}`).join('\n');
 }
 
 function normalize(value = '') {
@@ -54,4 +56,4 @@ function choose(value, items, aliases = (item) => [item.label]) {
   return items.find((item) => aliases(item).some((alias) => normalize(alias) === normalized)) || null;
 }
 
-module.exports = { LEVELS, SCHOOL_TYPES, LEVEL_WELCOME, CONTROL_HELP, numbered, normalize, choose };
+module.exports = { LEVELS, SCHOOL_TYPES, LEVEL_WELCOME, CONTROL_HELP, INVALID_CHOICE, numbered, normalize, choose };

@@ -47,3 +47,50 @@ test('webhook signature verification checks exact HMAC and rejects tampering',()
  assert.equal(signatureValid(Buffer.from('{}'),signature,secret),false);
  assert.equal(signatureValid(body,signature,undefined),false);
 });
+
+const { LEVEL_WELCOME, CONTROL_HELP, INVALID_CHOICE, numbered } = require('../server/whatsapp/menus');
+const { contextLabel, typeMenuMessage, invalidReply } = require('../server/whatsapp/conversation');
+
+test('welcome and control help explain numbers and navigation commands', () => {
+  for (const label of ['Primary School', 'High School', 'University', 'Online Courses']) {
+    assert.match(LEVEL_WELCOME, new RegExp(label));
+  }
+  assert.match(LEVEL_WELCOME, /Reply with a number/);
+  for (const command of ['*back*', '*menu*', '*restart*', '*cancel*']) {
+    assert.ok(CONTROL_HELP.includes(command), `CONTROL_HELP mentions ${command}`);
+  }
+});
+
+test('numbered menus render one-based options in order', () => {
+  assert.equal(numbered(['Alpha', 'Beta']), '1. Alpha\n2. Beta');
+  assert.equal(numbered([['a', 'Alpha'], ['b', 'Beta']]), '1. Alpha\n2. Beta');
+});
+
+test('additional navigation aliases are recognized', () => {
+  assert.equal(control('home'), 'menu');
+  assert.equal(control('start over'), 'menu');
+  assert.equal(control('go back'), 'back');
+  assert.equal(control('previous'), 'back');
+  assert.equal(control('stop'), 'cancel');
+  assert.equal(control('reset'), 'restart');
+  assert.equal(control('mathematics'), null);
+});
+
+test('resource type menu echoes the exact learning context', () => {
+  const state = {
+    gradeLabel: 'Grade 6', subjectName: 'Mathematics',
+    resourceTypes: [{ code: 'learning_notes', label: 'Learning Notes' }, { code: 'practice_questions', label: 'Practice Questions' }]
+  };
+  assert.equal(contextLabel(state), 'Grade 6 · Mathematics');
+  const message = typeMenuMessage(state);
+  assert.match(message, /Grade 6 · Mathematics/);
+  assert.match(message, /1\. Learning Notes/);
+  assert.match(message, /2\. Practice Questions/);
+  assert.ok(message.includes(CONTROL_HELP.trim().split('\n')[0].slice(0, 12)) || message.includes('*back*'));
+});
+
+test('invalid choices get a friendly retry with the menu repeated', async () => {
+  const reply = await invalidReply({ step: 'level' });
+  assert.ok(reply.startsWith(INVALID_CHOICE));
+  assert.match(reply, /Primary School/);
+});
